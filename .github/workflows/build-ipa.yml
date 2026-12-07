@@ -1,0 +1,84 @@
+name: Build APHRODITE IPA
+
+on:
+  push:
+    branches: [ "claude/**", "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: ./scripts/select_xcode.sh
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned IPA
+        id: ipa
+        run: ./scripts/build_ipa.sh
+
+      - name: Unit tests (iOS Simulator)
+        id: tests
+        continue-on-error: true
+        run: ./scripts/run_tests.sh
+
+      - name: Package Xcode project + sources
+        if: always()
+        run: |
+          mkdir -p build
+          zip -qry build/APHRODITE_CLIENT_V0.1.6_XcodeProject.zip Aphrodite AphroditeTests Aphrodite.xcodeproj project.yml scripts docs README.md || true
+          xcodebuild -version > build/toolchain.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aphrodite-build
+          path: |
+            build/*.ipa
+            build/*.sha256
+            build/*.txt
+            build/*.zip
+
+      - name: Publish release (download link)
+        if: steps.ipa.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=v0.1.6
+          SHA=$(cut -d' ' -f1 build/APHRODITE_CLIENT_V0.1.6.ipa.sha256)
+          {
+            echo "APHRODITE CLIENT V0.1.6 — WAN X (unsigned IPA for re-signing with Signulous / Sideloadly / AltStore)"
+            echo
+            echo "SHA-256: \`$SHA\`"
+            echo "Commit: ${GITHUB_SHA}"
+            echo "Toolchain: $(head -1 build/toolchain.txt) $(sed -n 2p build/toolchain.txt)"
+            echo "Unit tests: ${{ steps.tests.outcome }}"
+            echo
+            echo '```'
+            tail -5 build/test-results.txt 2>/dev/null || echo "no test output"
+            echo '```'
+          } > build/notes.md
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "APHRODITE CLIENT V0.1.6 — WAN X" --notes-file build/notes.md \
+            build/APHRODITE_CLIENT_V0.1.6.ipa build/APHRODITE_CLIENT_V0.1.6.ipa.sha256 \
+            build/APHRODITE_CLIENT_V0.1.6_XcodeProject.zip build/test-results.txt build/toolchain.txt
+
+      - name: Publish failure log (for remote debugging)
+        if: failure() || steps.ipa.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -E "error:|fatal" build/build-log.txt | head -300 > build/errors.txt || echo "no build log" > build/errors.txt
+          gh release delete ci-logs --yes --cleanup-tag 2>/dev/null || true
+          gh release create ci-logs --target "$GITHUB_SHA" --prerelease --title "CI build log" --notes "Latest failed build errors" build/errors.txt build/build-log.txt || true
