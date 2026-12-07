@@ -41,6 +41,18 @@ final class MediaLibrary: ObservableObject {
         } catch { lastMessage = error.localizedDescription; return nil }
     }
 
+    /// Stores already-encoded image data unchanged (keeps its metadata, e.g. the AI-modified note).
+    @discardableResult
+    func add(imageData data: Data, title: String, profileID: UUID?, transformed: Bool, disclosure: String?, ext: String = "jpg") -> MediaItem? {
+        let name = "photo-\(UUID().uuidString).\(ext)"
+        do {
+            try Storage.write(data, to: Storage.media.appendingPathComponent(name))
+            let item = MediaItem(kind: .photo, fileName: name, profileID: profileID, title: title, transformed: transformed, disclosure: disclosure)
+            items.insert(item, at: 0); persist()
+            return item
+        } catch { lastMessage = error.localizedDescription; return nil }
+    }
+
     @discardableResult
     func add(fileAt src: URL, kind: MediaItem.Kind, title: String, profileID: UUID?, transformed: Bool, disclosure: String?, move: Bool = true) -> MediaItem? {
         let ext = src.pathExtension.isEmpty ? (kind == .video ? "mp4" : "m4a") : src.pathExtension

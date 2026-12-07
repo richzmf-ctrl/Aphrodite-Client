@@ -470,7 +470,9 @@ extension UIApplication {
 enum DisclosureStamp {
     /// Burns a visible AI-content disclosure badge into an image.
     static func apply(to image: UIImage, text: String) -> UIImage {
-        let r = UIGraphicsImageRenderer(size: image.size)
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = image.scale
+        let r = UIGraphicsImageRenderer(size: image.size, format: f)
         return r.image { _ in
             image.draw(at: .zero)
             let fontSize = max(14, image.size.width * 0.028)

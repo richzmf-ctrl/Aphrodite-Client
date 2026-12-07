@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.6 (build 17) — Aphrodite Swap
+* **Aphrodite Swap**: on-device photo face swap. Take a photo (or pick one) and replace your face with a morph's
+  reference face. Vision 76-point landmarks + forehead points, Delaunay piecewise-affine warp, L*a*b* colour
+  transfer, lighting-ratio transfer, feathered mask, detail and unified grain. Optional hair recolour and
+  neck/arm skin harmonisation using Apple's semantic segmentation mattes (Swap camera or HEIC with mattes).
+* Before/after compare, 4:5 / 9:16 / 1:1 / 16:9 / original framing, Save / Save to Photos / Share.
+* Disclosure: visible "AI-modified" badge on by default; an AI-modified note (TIFF/EXIF/IPTC, IPTC digital
+  source type) is always written into exported files.
+* Requires a confirmed morph authorization and confirmation that the photo is of you (or someone who agreed).
+* New 4:5 aspect preset in Cinema. DisclosureStamp keeps the source image scale.
+* 8 new unit tests (Delaunay, affine, hull, de-duplication, Lab round trip, colour transfer, 4:5 preset).
+
 ## 0.1.6 — WAN X: Living Character Replacement (iPhone standalone edition)
 * New native iOS app (Swift/SwiftUI), arm64, iOS 17+, no third-party dependencies.
 * WAN X Live: ARKit face tracking → deformable morph face mesh, PBR skin, procedural skin/lip/brow texture

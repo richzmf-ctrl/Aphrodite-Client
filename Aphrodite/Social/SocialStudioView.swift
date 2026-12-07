@@ -31,6 +31,8 @@ struct SocialStudioView: View {
                         Label("Import photos & videos", systemImage: "plus.square.on.square")
                     }
                     .buttonStyle(RoseButtonStyle())
+                    NavigationLink { AphroditeSwapView() } label: { Label("Swap", systemImage: "person.2.crop.square.stack") }
+                        .buttonStyle(RoseButtonStyle())
                     if importing { ProgressView() }
                 }
                 Picker("Filter", selection: $filter) {

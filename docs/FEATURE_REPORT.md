@@ -54,6 +54,9 @@ was available in the build environment.
 | Performance | 4 modes, adaptive thermal/memory/low-power governor, measured benchmarks | Implemented (governor unit-tested) |
 | Privacy | Face ID lock, strict offline, transparency, export, erase, Keychain | Implemented |
 | Dating | Bio writer, photo ranker, messages, practice, planner, reminders, notes, scam check | Implemented (scam detector unit-tested) |
+| Aphrodite Swap | Landmark face swap (warp, colour, lighting, feather, detail, grain) | Implemented (geometry & colour unit-tested; not yet verified on a physical device) |
+| | Hair recolour / skin harmonise from semantic mattes | Implemented (needs Swap camera or HEIC with mattes) |
+| | Video / live swap, Wan2.2-class generative quality | Not implemented (photos only, classic warp) |
 
 ## Acceptance tests
 

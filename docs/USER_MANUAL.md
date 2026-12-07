@@ -4,6 +4,20 @@
 The dashboard links every department. The floating rose-gold **Mirror** icon (bottom right on
 every tab, and in the browser toolbar) opens Aphrodite's Mirror.
 
+## Aphrodite Swap
+Home › **Aphrodite Swap** (also the **Swap** button in Photos & Videos).
+1. Pick a morph that has a reference image (add a clear, front-facing one in the Morph Library) and confirm
+   its authorization.
+2. **Take photo** (front TrueDepth or rear camera; captures hair/skin mattes) or pick from **Library**,
+   then confirm the photo is of you or someone who agreed.
+3. Tap **Swap face**. Tune strength, skin colour match, lighting match, edge feather, detail, grain,
+   hair recolour and skin harmonise; changes re-render automatically. Choose 4:5 (Instagram feed) or 9:16
+   (TikTok/Reels/Stories).
+4. Drag the compare slider, then **Save**, **Save to Photos** or **Share**.
+The "AI-modified" badge is on by default; the AI note is always kept in the file metadata. When you post
+to Instagram or TikTok, also turn on the platform's AI label. Don't use swapped photos on dating apps or
+anywhere people will think it is your real face.
+
 ## Aphrodite's Mirror (Morph Studio / WAN X Live)
 * **Profile chips** – choose the appearance morph. **Clone mode** – Original / Halfway 1:1 / Full Clone.
 * **Voice menu** – choose the voice profile independently (Full Clone uses the morph's own voice).

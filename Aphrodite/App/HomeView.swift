@@ -12,6 +12,7 @@ struct HomeView: View {
 
     private var tiles: [Tile] {
         [
+            Tile(title: "Aphrodite Swap", symbol: "person.2.crop.square.stack.fill", destination: AnyView(AphroditeSwapView())),
             Tile(title: "Morph Library", symbol: "theatermasks.fill", destination: AnyView(MorphLibraryView())),
             Tile(title: "Hair Studio", symbol: "wind", destination: AnyView(HairStudioView())),
             Tile(title: "Voice Studio", symbol: "waveform", destination: AnyView(VoiceStudioView())),

@@ -6,10 +6,10 @@ import AVFoundation
 import UIKit
 
 enum AspectPreset: String, CaseIterable, Identifiable {
-    case vertical = "9:16", square = "1:1", landscape = "16:9", original = "Original"
+    case vertical = "9:16", portrait45 = "4:5", square = "1:1", landscape = "16:9", original = "Original"
     var id: String { rawValue }
     var ratio: CGFloat? {
-        switch self { case .vertical: return 9.0 / 16.0; case .square: return 1; case .landscape: return 16.0 / 9.0; case .original: return nil }
+        switch self { case .vertical: return 9.0 / 16.0; case .portrait45: return 0.8; case .square: return 1; case .landscape: return 16.0 / 9.0; case .original: return nil }
     }
 }
 
