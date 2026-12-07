@@ -139,6 +139,16 @@ struct AphroditeSwapView: View {
             LabeledSlider(title: "Edge feather", value: $settings.feather)
             LabeledSlider(title: "Detail", value: $settings.detail)
             LabeledSlider(title: "Film grain", value: $settings.grain)
+            LabeledSlider(title: "Real skin texture", value: $settings.skinTexture)
+            Text("Keeps your photo's real pores and camera noise on the new face, so it doesn't look airbrushed.")
+                .font(.caption2).foregroundStyle(.secondary)
+            SectionTitle(text: "Photo look")
+            Picker("Look", selection: $settings.look) {
+                ForEach(SwapLook.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text(settings.look.summary).font(.caption2).foregroundStyle(.secondary)
+            if settings.look == .cinematic { LabeledSlider(title: "Background blur", value: $settings.backgroundBlur) }
             Toggle("Recolour hair to morph's hair", isOn: $settings.hairRecolor).disabled(!hasMattes)
             if settings.hairRecolor && hasMattes { LabeledSlider(title: "Hair colour amount", value: $settings.hairAmount) }
             Toggle("Harmonise neck & arm skin", isOn: $settings.skinHarmonize).disabled(!hasMattes)

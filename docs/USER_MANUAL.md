@@ -13,6 +13,8 @@ Home › **Aphrodite Swap** (also the **Swap** button in Photos & Videos).
 3. Tap **Swap face**. Tune strength, skin colour match, lighting match, edge feather, detail, grain,
    hair recolour and skin harmonise; changes re-render automatically. Choose 4:5 (Instagram feed) or 9:16
    (TikTok/Reels/Stories).
+   **Photo look** – Cinematic gives a film-still look with a blurred background; Studio gives a clean portrait.
+   **Real skin texture** keeps your photo's pores and camera noise on the new face.
 4. Drag the compare slider, then **Save**, **Save to Photos** or **Share**.
 The "AI-modified" badge is on by default; the AI note is always kept in the file metadata. When you post
 to Instagram or TikTok, also turn on the platform's AI label. Don't use swapped photos on dating apps or

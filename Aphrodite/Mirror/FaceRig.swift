@@ -22,6 +22,12 @@ final class FaceRig {
         material.lightingModel = .physicallyBased
         material.diffuse.contents = UIColor(red: 0.87, green: 0.68, blue: 0.58, alpha: 1)
         material.roughness.contents = NSNumber(value: 0.55)
+        // Pore-level micro detail, tiled across the face UVs.
+        material.normal.contents = SkinDetail.normalMap
+        material.normal.wrapS = .repeat
+        material.normal.wrapT = .repeat
+        material.normal.contentsTransform = SCNMatrix4MakeScale(22, 22, 1)
+        material.normal.intensity = 0.5
         meshNode.renderingOrder = 1
         node.addChildNode(meshNode)
 
@@ -69,9 +75,14 @@ final class FaceRig {
     func configure(profile: MorphProfile, texture: UIImage?, budget: RenderBudget, geometry: ARFaceGeometry?) {
         let f = profile.face
         material.lightingModel = budget.pbrSkin ? .physicallyBased : .blinn
-        material.roughness.contents = NSNumber(value: 1 - f.skinSmoothness * 0.7)
+        // Real skin sits around roughness 0.45–0.7; very low values read as plastic.
+        material.roughness.contents = NSNumber(value: 0.72 - f.skinSmoothness * 0.3)
+        // Less smoothing keeps more visible pore detail.
+        material.normal.intensity = CGFloat(0.25 + (1 - f.skinSmoothness) * 0.6)
         material.transparency = CGFloat(f.faceOpacity)
-        material.emission.contents = UIColor(red: 0.9, green: 0.35, blue: 0.3, alpha: 1).withAlphaComponent(CGFloat(f.subsurfaceWarmth * 0.12))
+        // A faint warm emission approximates subsurface scattering; kept low so the
+        // face is still shaded by the room's real light instead of glowing.
+        material.emission.contents = UIColor(red: 0.9, green: 0.35, blue: 0.3, alpha: 1).withAlphaComponent(CGFloat(f.subsurfaceWarmth * 0.06))
         let key = "\(profile.id)-\(profile.modifiedAt.timeIntervalSince1970)-\(texture != nil)"
         if key != currentTextureKey {
             currentTextureKey = key

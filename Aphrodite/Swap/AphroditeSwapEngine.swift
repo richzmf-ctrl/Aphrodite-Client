@@ -5,8 +5,26 @@ import CoreImage.CIFilterBuiltins
 import ImageIO
 import UniformTypeIdentifiers
 
+/// Photographic finishing looks. These imitate how real cameras and lenses render a
+/// portrait (depth of field, film tone curve, halation), which is what separates a
+/// photo from a flat, over-clean "AI" image.
+enum SwapLook: String, CaseIterable, Identifiable {
+    case natural = "Natural", cinematic = "Cinematic", studio = "Studio"
+    var id: String { rawValue }
+    var summary: String {
+        switch self {
+        case .natural: return "Keeps the photo as shot."
+        case .cinematic: return "Film still: shallow depth of field, warm filmic tone, soft halation, vignette."
+        case .studio: return "Studio portrait: soft contrast, gentle glow, clean colour."
+        }
+    }
+}
+
 /// User-adjustable APHRODITE SWAP parameters.
 struct SwapSettings: Equatable {
+    var look: SwapLook = .natural
+    var skinTexture: Double = 0.4     // re-applies the photo's real pore/sensor texture over the swapped face
+    var backgroundBlur: Double = 0.6  // Cinematic look only
     var strength: Double = 1.0        // how much of the morph face replaces the photo face
     var colorMatch: Double = 0.8      // match morph skin to the photo's colour
     var lighting: Double = 0.65       // transfer the photo's shading onto the morph face
@@ -238,6 +256,31 @@ final class AphroditeSwapEngine {
             face = sh.outputImage?.cropped(to: full) ?? face
         }
 
+        // Real skin texture: add back the photo's own fine detail (pores, sensor noise),
+        // which the warped reference face lost when it was resampled.
+        if s.skinTexture > 0.01 {
+            let zeroA = CIVector(x: 0, y: 0, z: 0, w: 0)
+            let negBlur = targetCI.clampedToExtent().applyingGaussianBlur(sigma: 1.6).cropped(to: full)
+                .applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: -1, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: -1, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: -1, w: 0),
+                    "inputAVector": zeroA])
+            let hp = CIFilter.additionCompositing()
+            hp.inputImage = negBlur; hp.backgroundImage = targetCI
+            if let high = hp.outputImage?.cropped(to: full) {
+                let a = CGFloat(max(0, min(1, s.skinTexture)))
+                let scaled = high.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: a, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: a, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: a, w: 0),
+                    "inputAVector": zeroA])
+                let add = CIFilter.additionCompositing()
+                add.inputImage = scaled; add.backgroundImage = face
+                face = add.outputImage?.cropped(to: full) ?? face
+            }
+        }
+
         // Soft mask, scaled by strength.
         let featherSigma = max(1.5, faceW * (0.012 + 0.04 * s.feather))
         let ks = CGFloat(max(0, min(1, s.strength)))
@@ -300,6 +343,8 @@ final class AphroditeSwapEngine {
             }
         }
 
+        out = applyLook(out, s, full: full, faceWidth: faceW)
+
         // Unified grain so the swapped region and the rest of the photo share the same noise.
         if s.grain > 0.01, let noise = CIFilter.randomGenerator().outputImage {
             let a = CGFloat(s.grain * 0.07)
@@ -322,6 +367,61 @@ final class AphroditeSwapEngine {
         if let d = s.disclosure, !d.isEmpty { result = DisclosureStamp.apply(to: result, text: d) }
         return SwapResult(image: result, before: UIImage(cgImage: beforeCG), warnings: warnings,
                           milliseconds: Int(Date().timeIntervalSince(t0) * 1000))
+    }
+
+    // MARK: Photographic looks
+
+    private func toneCurve(_ i: CIImage, _ p: [(CGFloat, CGFloat)]) -> CIImage {
+        let f = CIFilter.toneCurve()
+        f.inputImage = i
+        f.point0 = CGPoint(x: p[0].0, y: p[0].1); f.point1 = CGPoint(x: p[1].0, y: p[1].1)
+        f.point2 = CGPoint(x: p[2].0, y: p[2].1); f.point3 = CGPoint(x: p[3].0, y: p[3].1)
+        f.point4 = CGPoint(x: p[4].0, y: p[4].1)
+        return f.outputImage ?? i
+    }
+
+    private func bloom(_ i: CIImage, radius: Double, intensity: Double, full: CGRect) -> CIImage {
+        let b = CIFilter.bloom()
+        b.inputImage = i.clampedToExtent(); b.radius = Float(radius); b.intensity = Float(intensity)
+        return b.outputImage?.cropped(to: full) ?? i
+    }
+
+    private func applyLook(_ input: CIImage, _ s: SwapSettings, full: CGRect, faceWidth: Double) -> CIImage {
+        var out = input
+        switch s.look {
+        case .natural:
+            return out
+        case .cinematic:
+            // Shallow depth of field: blur everything except the person.
+            if s.backgroundBlur > 0.01, let person = CinemaProcessor().personMask(for: out, quality: .accurate) {
+                let sigma = max(2, Double(full.width) * 0.009 * s.backgroundBlur)
+                let blurred = out.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: full)
+                let m = CIFilter.blendWithMask()
+                m.inputImage = out; m.backgroundImage = blurred
+                m.maskImage = person.clampedToExtent().applyingGaussianBlur(sigma: 3).cropped(to: full)
+                out = m.outputImage?.cropped(to: full) ?? out
+            }
+            // Warm, slightly desaturated film tone with lifted blacks and soft highlights.
+            out = out.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 1.04, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: 1.0, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 0.93, w: 0)])
+            out = toneCurve(out, [(0, 0.04), (0.25, 0.21), (0.5, 0.49), (0.75, 0.78), (1, 0.96)])
+            let cc = CIFilter.colorControls()
+            cc.inputImage = out; cc.saturation = 0.92; cc.contrast = 1; cc.brightness = 0
+            out = cc.outputImage ?? out
+            out = bloom(out, radius: max(6, faceWidth * 0.04), intensity: 0.22, full: full)
+            let v = CIFilter.vignette()
+            v.inputImage = out; v.intensity = 0.45; v.radius = Float(max(full.width, full.height) / 1000)
+            out = v.outputImage?.cropped(to: full) ?? out
+        case .studio:
+            out = toneCurve(out, [(0, 0.02), (0.25, 0.26), (0.5, 0.52), (0.75, 0.78), (1, 0.99)])
+            let cc = CIFilter.colorControls()
+            cc.inputImage = out; cc.saturation = 0.97; cc.contrast = 0.97; cc.brightness = 0.01
+            out = cc.outputImage ?? out
+            out = bloom(out, radius: max(5, faceWidth * 0.03), intensity: 0.12, full: full)
+        }
+        return out.cropped(to: full)
     }
 
     // MARK: Export with AI-content metadata

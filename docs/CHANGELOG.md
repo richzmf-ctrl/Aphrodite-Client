@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6 (build 18) — Realism pass
+* Swap **Photo looks**: Natural, Cinematic (person-segmented shallow depth of field, warm filmic tone curve,
+  halation bloom, vignette) and Studio (soft contrast, gentle glow).
+* Swap **Real skin texture**: re-applies the photo's own pores/sensor noise over the swapped face so it is not airbrushed.
+* Mirror: ARKit camera grain and motion blur on the virtual face (Balanced and above), a procedural pore normal map,
+  more realistic skin roughness, reduced emission glow, and a lower default skin smoothness (0.3) for new morphs.
+
 ## 0.1.6 (build 17) — Aphrodite Swap
 * **Aphrodite Swap**: on-device photo face swap. Take a photo (or pick one) and replace your face with a morph's
   reference face. Vision 76-point landmarks + forehead points, Delaunay piecewise-affine warp, L*a*b* colour

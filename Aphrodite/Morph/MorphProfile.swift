@@ -50,7 +50,7 @@ struct AuthorizationRecord: Codable, Hashable {
 
 struct FaceSettings: Codable, Hashable {
     var skinTone = RGBAColor(0.87, 0.68, 0.58)
-    var skinSmoothness: Double = 0.55
+    var skinSmoothness: Double = 0.3   // low = visible pores; high smoothing reads as an AI filter
     var subsurfaceWarmth: Double = 0.35
     var faceOpacity: Double = 1.0          // 1.0 = full replacement (no blending with the user's face)
     var faceWidth: Double = 1.0

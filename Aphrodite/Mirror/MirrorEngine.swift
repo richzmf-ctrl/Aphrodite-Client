@@ -112,6 +112,10 @@ final class MirrorEngine: NSObject, ObservableObject, ARSCNViewDelegate, ARSessi
         DispatchQueue.main.async {
             self.sceneView.preferredFramesPerSecond = c.budget.preferredFPS
             self.sceneView.antialiasingMode = c.budget.antialiasing ? .multisampling4X : .none
+            // Camera-match realism: give the virtual face the same sensor grain and motion
+            // blur as the real camera feed so it doesn't look "pasted on". Off in Lite mode.
+            self.sceneView.rendersCameraGrain = c.budget.pbrSkin
+            self.sceneView.rendersMotionBlur = c.budget.pbrSkin
         }
     }
 
