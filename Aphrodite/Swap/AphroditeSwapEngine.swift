@@ -31,6 +31,10 @@ struct SwapSettings: Equatable {
     var feather: Double = 0.5         // edge softness
     var detail: Double = 0.3          // luminance sharpening on the swapped face
     var grain: Double = 0.15          // unified film grain over the whole photo
+    var morphHair = true              // transfer the morph's hair from its reference photo
+    var bodyReshape = true            // reshape your body toward the morph's proportions
+    var bodyAmount: Double = 1.0
+    var body = BodySettings()
     var hairRecolor = true
     var hairColor = RGBAColor(0.24, 0.15, 0.10)
     var hairAmount: Double = 0.75
@@ -65,6 +69,8 @@ struct SwapTarget {
 /// Face landmarks in top-left pixel coordinates.
 struct SwapFace {
     var points: [CGPoint]
+    var leftEye: CGPoint = .zero
+    var rightEye: CGPoint = .zero
     var bounds: CGRect
     var yaw: Double
     var roll: Double
@@ -127,8 +133,17 @@ final class AphroditeSwapEngine {
             let up = CGPoint(x: (bc.x - chin.x) / len, y: (bc.y - chin.y) / len)
             for b in brows { pts.append(CGPoint(x: b.x + up.x * len * 0.22, y: b.y + up.y * len * 0.22)) }
         }
-        return SwapFace(points: pts, bounds: SwapGeometry.bounds(pts),
-                        yaw: obs.yaw?.doubleValue ?? 0, roll: obs.roll?.doubleValue ?? 0)
+        var face = SwapFace(points: pts, bounds: SwapGeometry.bounds(pts),
+                            yaw: obs.yaw?.doubleValue ?? 0, roll: obs.roll?.doubleValue ?? 0)
+        let le = conv(lm.leftEye), re = conv(lm.rightEye)
+        if !le.isEmpty && !re.isEmpty {
+            face.leftEye = SwapGeometry.centroid(le); face.rightEye = SwapGeometry.centroid(re)
+        } else {
+            let b = face.bounds
+            face.leftEye = CGPoint(x: b.minX + b.width * 0.3, y: b.minY + b.height * 0.4)
+            face.rightEye = CGPoint(x: b.minX + b.width * 0.7, y: b.minY + b.height * 0.4)
+        }
+        return face
     }
 
     // MARK: Swap
@@ -144,7 +159,25 @@ final class AphroditeSwapEngine {
             .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         let W = Int(base.extent.width.rounded(.down)), H = Int(base.extent.height.rounded(.down))
         let full = CGRect(x: 0, y: 0, width: W, height: H)
-        guard W > 64, H > 64, let targetCG = ctx.createCGImage(base, from: full, format: .RGBA8, colorSpace: srgb) else { throw SwapError.render }
+        guard W > 64, H > 64, var targetCG = ctx.createCGImage(base, from: full, format: .RGBA8, colorSpace: srgb) else { throw SwapError.render }
+        var hairMatte = target.hairMatte.map { Self.fit($0, to: full) }
+        var skinMatte = target.skinMatte.map { Self.fit($0, to: full) }
+
+        // Body: reshape toward the morph's proportions first, so everything else works on the new silhouette.
+        if s.bodyReshape {
+            let (plan, reason) = BodyReshaper.plan(cg: targetCG, body: s.body, amount: s.bodyAmount)
+            if let plan, let warped = BodyReshaper.apply(plan, to: targetCG) {
+                targetCG = warped
+                func warpMatte(_ m: CIImage?) -> CIImage? {
+                    guard let m, let mcg = ctx.createCGImage(m, from: full, format: .RGBA8, colorSpace: srgb),
+                          let w = BodyReshaper.apply(plan, to: mcg) else { return nil }
+                    return CIImage(cgImage: w)
+                }
+                hairMatte = warpMatte(hairMatte); skinMatte = warpMatte(skinMatte)
+            } else if let reason {
+                warnings.append(reason)
+            }
+        }
         let targetCI = CIImage(cgImage: targetCG)
 
         guard let srcCGFull = morph.normalizedUp().resized(maxDimension: 1600).cgImage else { throw SwapError.render }
@@ -291,13 +324,29 @@ final class AphroditeSwapEngine {
                 "inputGVector": CIVector(x: 0, y: ks, z: 0, w: 0),
                 "inputBVector": CIVector(x: 0, y: 0, z: ks, w: 0)])
 
+        // Hair: lift the morph's hair from its reference photo, align it to your head, and
+        // remove your own hair where it would stick out from under it.
+        var baseCI = targetCI
+        var hairLayer: CIImage?
+        if s.morphHair {
+            let (layer, cleaned, note) = hairTransfer(targetCG: targetCG, targetPx: targetPx, dstFace: dstFace,
+                                                      srcCG: srcCGFull, srcFace: srcFace, userHair: hairMatte, full: full)
+            if let layer { hairLayer = layer; if let cleaned { baseCI = cleaned } }
+            if let note { warnings.append(note) }
+        }
+
         let blend = CIFilter.blendWithMask()
-        blend.inputImage = face; blend.backgroundImage = targetCI; blend.maskImage = softMask
-        var out = blend.outputImage?.cropped(to: full) ?? targetCI
+        blend.inputImage = face; blend.backgroundImage = baseCI; blend.maskImage = softMask
+        var out = blend.outputImage?.cropped(to: full) ?? baseCI
+        if let hairLayer {
+            let over = CIFilter.sourceOverCompositing()
+            over.inputImage = hairLayer; over.backgroundImage = out
+            out = over.outputImage?.cropped(to: full) ?? out
+        }
 
         // 6a. Skin harmonisation: shift neck/arm skin towards the new face's tone.
         if s.skinHarmonize {
-            if let skin = target.skinMatte, let tm = targetMeanRGB {
+            if let skin = skinMatte, let tm = targetMeanRGB {
                 let fm = ColorTransfer.labToSrgb(labShift.0, labShift.1, labShift.2)
                 func gain(_ a: UInt8, _ b: UInt8) -> CGFloat { CGFloat(max(0.6, min(1.6, (Double(a) + 4) / (Double(b) + 4)))) }
                 let g = (gain(fm.0, tm.0), gain(fm.1, tm.1), gain(fm.2, tm.2))
@@ -307,7 +356,7 @@ final class AphroditeSwapEngine {
                     "inputBVector": CIVector(x: 0, y: 0, z: g.2, w: 0)])
                 let notFace = softMask.applyingFilter("CIColorInvert")
                 let m = CIFilter.multiplyCompositing()
-                m.inputImage = Self.fit(skin, to: full).applyingGaussianBlur(sigma: 3).cropped(to: full)
+                m.inputImage = skin.clampedToExtent().applyingGaussianBlur(sigma: 3).cropped(to: full)
                     .applyingFilter("CIColorMatrix", parameters: [
                         "inputRVector": CIVector(x: 0.8, y: 0, z: 0, w: 0),
                         "inputGVector": CIVector(x: 0, y: 0.8, z: 0, w: 0),
@@ -322,15 +371,15 @@ final class AphroditeSwapEngine {
         }
 
         // 6b. Hair recolour to the morph's hair colour.
-        if s.hairRecolor {
-            if let hair = target.hairMatte {
+        if s.hairRecolor && hairLayer == nil {
+            if let hair = hairMatte {
                 let hcol = s.hairColor
                 let mono = CIFilter.colorMonochrome()
                 mono.inputImage = out
                 mono.color = CIColor(red: CGFloat(hcol.r), green: CGFloat(hcol.g), blue: CGFloat(hcol.b))
                 mono.intensity = 1
                 let a = CGFloat(max(0, min(1, s.hairAmount)))
-                let hm = Self.fit(hair, to: full).applyingGaussianBlur(sigma: 2).cropped(to: full)
+                let hm = hair.clampedToExtent().applyingGaussianBlur(sigma: 2).cropped(to: full)
                     .applyingFilter("CIColorMatrix", parameters: [
                         "inputRVector": CIVector(x: a, y: 0, z: 0, w: 0),
                         "inputGVector": CIVector(x: 0, y: a, z: 0, w: 0),
@@ -367,6 +416,110 @@ final class AphroditeSwapEngine {
         if let d = s.disclosure, !d.isEmpty { result = DisclosureStamp.apply(to: result, text: d) }
         return SwapResult(image: result, before: UIImage(cgImage: beforeCG), warnings: warnings,
                           milliseconds: Int(Date().timeIntervalSince(t0) * 1000))
+    }
+
+    // MARK: Hair transfer
+
+    /// Returns (aligned morph-hair layer with alpha, target with your stray hair removed, note).
+    private func hairTransfer(targetCG: CGImage, targetPx: [UInt8], dstFace: SwapFace, srcCG: CGImage, srcFace: SwapFace,
+                              userHair: CIImage?, full: CGRect) -> (CIImage?, CIImage?, String?) {
+        let sw = srcCG.width, sh = srcCG.height
+        let srcCI = CIImage(cgImage: srcCG)
+        let processor = CinemaProcessor()
+        guard let srcPerson = processor.personMask(for: srcCI, quality: .accurate),
+              let srcPersonPx = grayBuffer(srcPerson, sw, sh),
+              let srcPx = Self.rgba(srcCG, sw, sh) else { return (nil, nil, "Couldn't separate the morph's hair from its photo.") }
+        let matte: [UInt8]? = srcPx.withUnsafeBufferPointer { b in
+            b.baseAddress.flatMap { HairTransfer.estimateMatte(px: $0, w: sw, h: sh, person: srcPersonPx, face: srcFace) }
+        }
+        guard let matte, let matteCG = Self.grayImage(matte, sw, sh) else {
+            return (nil, nil, "The morph's hair couldn't be separated (hair too close to skin or clothing colour). Using your hair.")
+        }
+
+        // Morph hair as a premultiplied RGBA layer in reference space, brightness-matched to your photo.
+        let soft = CIImage(cgImage: matteCG).clampedToExtent().applyingGaussianBlur(sigma: 1.2).cropped(to: srcCI.extent)
+        var tone = srcCI
+        let sb = CGRect(x: srcFace.bounds.midX - srcFace.bounds.width * 0.2, y: srcFace.bounds.midY, width: srcFace.bounds.width * 0.4, height: srcFace.bounds.height * 0.2)
+        let db = CGRect(x: dstFace.bounds.midX - dstFace.bounds.width * 0.2, y: dstFace.bounds.midY, width: dstFace.bounds.width * 0.4, height: dstFace.bounds.height * 0.2)
+        let tw = targetCG.width
+        let srcL = srcPx.withUnsafeBufferPointer { b in b.baseAddress.flatMap { HairTransfer.stats($0, w: sw, rect: sb, include: { _ in true }) } }
+        let dstL = targetPx.withUnsafeBufferPointer { b in b.baseAddress.flatMap { HairTransfer.stats($0, w: tw, rect: db, include: { _ in true }) } }
+        if let a = srcL, let b = dstL {
+            let k = CGFloat(max(0.6, min(1.5, (b.mean.0 + 5) / (a.mean.0 + 5))))
+            tone = tone.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: k, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: k, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: k, w: 0)])
+        }
+        let cut = CIFilter.blendWithMask()
+        cut.inputImage = tone; cut.backgroundImage = CIImage(color: .clear).cropped(to: srcCI.extent); cut.maskImage = soft
+        guard let cutOut = cut.outputImage, let cutCG = ctx.createCGImage(cutOut, from: srcCI.extent, format: .RGBA8, colorSpace: srgb) else {
+            return (nil, nil, nil)
+        }
+
+        // Align by the eyes (rotation + scale + translation) and draw into your photo's space.
+        let t = HairTransfer.similarity(from: (srcFace.leftEye, srcFace.rightEye), to: (dstFace.leftEye, dstFace.rightEye))
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1; fmt.opaque = false; fmt.preferredRange = .standard
+        let layerUI = UIGraphicsImageRenderer(size: full.size, format: fmt).image { r in
+            r.cgContext.interpolationQuality = .high
+            r.cgContext.concatenate(t)
+            UIImage(cgImage: cutCG).draw(at: .zero)
+        }
+        guard let layerCG = layerUI.cgImage else { return (nil, nil, nil) }
+        let layer = CIImage(cgImage: layerCG)
+
+        // Your hair: from the camera's hair matte, otherwise estimated the same way.
+        var myHair = userHair
+        let targetCI = CIImage(cgImage: targetCG)
+        let tPerson = processor.personMask(for: targetCI, quality: .accurate)
+        if myHair == nil, let tp = tPerson, let tpx = grayBuffer(tp, tw, targetCG.height) {
+            let m: [UInt8]? = targetPx.withUnsafeBufferPointer { b in
+                b.baseAddress.flatMap { HairTransfer.estimateMatte(px: $0, w: tw, h: targetCG.height, person: tpx, face: dstFace) }
+            }
+            if let m, let mcg = Self.grayImage(m, tw, targetCG.height) { myHair = CIImage(cgImage: mcg) }
+        }
+        guard let mine = myHair, let tp = tPerson else { return (layer, nil, nil) }
+
+        // Remove your hair: fill it from the surrounding background (normalized convolution).
+        let bg = tp.applyingFilter("CIColorInvert").cropped(to: full)
+        let sigma = Double(dstFace.bounds.width) * 0.45
+        let masked = CIFilter.blendWithMask()
+        masked.inputImage = targetCI; masked.backgroundImage = CIImage(color: .black).cropped(to: full); masked.maskImage = bg
+        let num = (masked.outputImage ?? targetCI).clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: full)
+        let den = bg.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: full)
+            .applyingFilter("CIColorMatrix", parameters: ["inputBiasVector": CIVector(x: 0.003, y: 0.003, z: 0.003, w: 0)])
+        let div = CIFilter.divideBlendMode()
+        div.inputImage = den; div.backgroundImage = num
+        guard let fill = div.outputImage?.cropped(to: full) else { return (layer, nil, nil) }
+        // Grow your hair matte a little so no fringe is left, but never touch your face.
+        let grown = mine.clampedToExtent().applyingGaussianBlur(sigma: 4).cropped(to: full)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 2, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 2, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 2, w: 0)])
+            .applyingFilter("CIColorClamp")
+        let clean = CIFilter.blendWithMask()
+        clean.inputImage = fill; clean.backgroundImage = targetCI; clean.maskImage = grown
+        return (layer, clean.outputImage?.cropped(to: full), nil)
+    }
+
+    private func grayBuffer(_ img: CIImage, _ w: Int, _ h: Int) -> [UInt8]? {
+        var buf = [UInt8](repeating: 0, count: w * h)
+        let e = img.extent
+        let fitted = img.transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))
+            .transformed(by: CGAffineTransform(scaleX: CGFloat(w) / max(1, e.width), y: CGFloat(h) / max(1, e.height)))
+        buf.withUnsafeMutableBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            ctx.render(fitted, toBitmap: base, rowBytes: w, bounds: CGRect(x: 0, y: 0, width: w, height: h), format: .L8, colorSpace: nil)
+        }
+        return buf
+    }
+
+    static func grayImage(_ px: [UInt8], _ w: Int, _ h: Int) -> CGImage? {
+        guard let provider = CGDataProvider(data: Data(px) as CFData) else { return nil }
+        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider, decode: nil,
+                       shouldInterpolate: true, intent: .defaultIntent)
     }
 
     // MARK: Photographic looks

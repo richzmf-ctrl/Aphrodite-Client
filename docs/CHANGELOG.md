@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.6 (build 20) — Swap hair & body
+* **Morph's hair**: the hair is separated from the morph's reference photo (person segmentation + colour
+  model), brightness-matched, aligned to your head by the eyes and layered over your photo; your own hair
+  is removed around it by filling from the surrounding background.
+* **Morph's body shape**: Vision body pose guides a smooth warp toward the morph's Body Studio proportions
+  (shoulders, chest, waist, hips; leg length on full-body photos). Camera mattes are warped with it.
+* 2 new unit tests (similarity alignment, body interpolation).
+
 ## 0.1.6 (build 19) — Mirror "Photo face"
 * New default Mirror render style **Photo face**: the morph's real reference photo is warped onto your
   ARKit-tracked face every frame (landmarks bound to the face mesh once at calibration, then driven at

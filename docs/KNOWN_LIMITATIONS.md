@@ -19,6 +19,10 @@
 10. **System-wide virtual camera/mic** for FaceTime, Tinder, Instagram, TikTok is impossible on iOS;
     publishing is via Share Sheet / Photos / ReplayKit broadcast services.
 11. Unsigned IPA must be re-signed (Signulous etc.); free-account signatures expire after 7 days.
+14. **Swap hair & body** are image warps, not generative: hair separation is colour-based and works best
+    when hair, skin, clothing and background differ in colour; big differences in hair volume can leave
+    blurred background fill where your hair was. Body reshape warps nearby background too (straight lines
+    near the body may bend) and does not change clothing or skin details.
 13. **Mirror Photo face** is a landmark warp of one reference photo, not a neural face-swap model: the
     morph's skin follows your expressions but large head turns (beyond ~35°) stretch the photo, lighting is
     baked into the reference, and your own hair stays visible unless 3D hair is enabled.

@@ -149,8 +149,20 @@ struct AphroditeSwapView: View {
             .pickerStyle(.segmented)
             Text(settings.look.summary).font(.caption2).foregroundStyle(.secondary)
             if settings.look == .cinematic { LabeledSlider(title: "Background blur", value: $settings.backgroundBlur) }
-            Toggle("Recolour hair to morph's hair", isOn: $settings.hairRecolor).disabled(!hasMattes)
-            if settings.hairRecolor && hasMattes { LabeledSlider(title: "Hair colour amount", value: $settings.hairAmount) }
+            SectionTitle(text: "Hair & body")
+            Toggle("Morph's hair", isOn: $settings.morphHair)
+            Text("Lifts the hair from the morph's reference photo, fits it to your head and removes your own hair around it.")
+                .font(.caption2).foregroundStyle(.secondary)
+            if !settings.morphHair {
+                Toggle("Recolour my hair to the morph's colour", isOn: $settings.hairRecolor).disabled(!hasMattes)
+                if settings.hairRecolor && hasMattes { LabeledSlider(title: "Hair colour amount", value: $settings.hairAmount) }
+            }
+            Toggle("Morph's body shape", isOn: $settings.bodyReshape)
+            if settings.bodyReshape {
+                LabeledSlider(title: "Body shape amount", value: $settings.bodyAmount)
+                Text("Reshapes shoulders, chest, waist, hips and leg length toward the morph's Body Studio settings. Needs your shoulders visible; full-body photos also get hips and legs.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
             Toggle("Harmonise neck & arm skin", isOn: $settings.skinHarmonize).disabled(!hasMattes)
             Picker("Format", selection: $settings.aspect) {
                 ForEach(AspectPreset.allCases) { Text($0.rawValue).tag($0) }
@@ -210,7 +222,7 @@ struct AphroditeSwapView: View {
             SectionTitle(text: "Use it honestly")
             Text("Great for Instagram and TikTok as a clearly labelled character or virtual-creator look. Don't use swapped photos on dating apps or anywhere people will believe it's your real face, and never swap faces of real people without their permission.")
                 .font(.caption).foregroundStyle(.secondary)
-            Text("Best results: front-facing photos, similar head angle and lighting to the morph reference, mouth closed, hair off the face.")
+            Text("Best results: front-facing photos, similar head angle and lighting to the morph reference, mouth closed, hair off the face. For hair, use a morph reference that shows the whole hairstyle against a plain background; for body, stand facing the camera with arms slightly away from your sides.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
         .aphCard()
@@ -257,6 +269,7 @@ struct AphroditeSwapView: View {
         busy = true; message = nil
         var s = settings
         s.hairColor = p.hair.color
+        s.body = p.body
         let dim: CGFloat = appSettings.performanceMode == .cinema ? 3072 : 2048
         let morphName = p.name
         Task.detached(priority: .userInitiated) {

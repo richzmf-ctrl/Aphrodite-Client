@@ -87,6 +87,23 @@ final class SwapTests: XCTestCase {
         XCTAssertNil(PhotorealFaceSwap.barycentric(CGPoint(x: 8, y: 8), a, b, c))
     }
 
+    func testSimilarityMapsEyes() {
+        let t = HairTransfer.similarity(from: (CGPoint(x: 10, y: 20), CGPoint(x: 30, y: 20)),
+                                        to: (CGPoint(x: 100, y: 200), CGPoint(x: 100, y: 240)))
+        let a = CGPoint(x: 10, y: 20).applying(t), b = CGPoint(x: 30, y: 20).applying(t)
+        XCTAssertEqual(a.x, 100, accuracy: 1e-6); XCTAssertEqual(a.y, 200, accuracy: 1e-6)
+        XCTAssertEqual(b.x, 100, accuracy: 1e-6); XCTAssertEqual(b.y, 240, accuracy: 1e-6)
+    }
+
+    func testBodyInterpolation() {
+        let knots: [(CGFloat, CGFloat)] = [(0, 1), (10, 0.8), (20, 1.2)]
+        XCTAssertEqual(BodyReshaper.interpolate(-5, knots), 1)
+        XCTAssertEqual(BodyReshaper.interpolate(5, knots), 0.9, accuracy: 1e-9)
+        XCTAssertEqual(BodyReshaper.interpolate(15, knots), 1.0, accuracy: 1e-9)
+        XCTAssertEqual(BodyReshaper.interpolate(50, knots), 1.2)
+        XCTAssertEqual(BodyReshaper.smoothstep(0, 1, 0.5), 0.5, accuracy: 1e-9)
+    }
+
     func testPortraitAspect() {
         XCTAssertEqual(AspectPreset.portrait45.ratio, 0.8)
     }
