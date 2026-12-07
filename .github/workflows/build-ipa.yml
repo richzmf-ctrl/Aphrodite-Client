@@ -3,6 +3,7 @@ name: Build APHRODITE IPA
 on:
   push:
     branches: [ "claude/**", "main" ]
+    paths-ignore: [ "docs/**", "README.md" ]
   workflow_dispatch:
 
 permissions:
