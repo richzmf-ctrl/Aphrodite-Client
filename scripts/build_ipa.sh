@@ -17,6 +17,8 @@ xcodebuild -project Aphrodite.xcodeproj -scheme Aphrodite -configuration Release
   build 2>&1 | tee build/build-log.txt | grep -E "error:|warning: unre|\*\* BUILD" || true
 APP="build/DerivedData/Build/Products/Release-iphoneos/Aphrodite.app"
 [ -d "$APP" ] || { echo "Build failed — see build/build-log.txt"; grep -E "error:" build/build-log.txt | head -50; exit 1; }
+# Ad-hoc signature (no identity). Re-signers such as Signulous replace it with your certificate.
+codesign --force --sign - --timestamp=none "$APP" && codesign -dv "$APP" 2>&1 | head -3 || true
 mkdir -p build/Payload
 cp -R "$APP" build/Payload/
 (cd build && zip -qry "${NAME}.ipa" Payload)

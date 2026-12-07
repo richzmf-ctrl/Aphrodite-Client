@@ -21,7 +21,7 @@ final class MorphExchangeTests: XCTestCase {
     }
 
     func testWindowsMinimalProfileImports() throws {
-        let json = #"{"characterName":"Selene","morphId":"WIN-0001","hair":{"length":"long","texture":"curly","style":"loose","color":"#3A2010","highlightColor":"#AA7744","highlightAmount":0.2,"density":0.8,"hairlineHeight":0.5,"strandWidth":0.5,"gravity":1,"stiffness":0.3,"damping":0.1,"bounce":0.4,"wind":0,"handInteraction":true,"shoulderCollision":true,"physicsEnabled":true}}"#
+        let json = ##"{"characterName":"Selene","morphId":"WIN-0001","hair":{"length":"long","texture":"curly","style":"loose","color":"#3A2010","highlightColor":"#AA7744","highlightAmount":0.2,"density":0.8,"hairlineHeight":0.5,"strandWidth":0.5,"gravity":1,"stiffness":0.3,"damping":0.1,"bounce":0.4,"wind":0,"handInteraction":true,"shoulderCollision":true,"physicsEnabled":true}}"##
         let pkg = try MorphPackage.parse(Data(json.utf8))
         let p = pkg.profiles[0].profile
         XCTAssertEqual(p.name, "Selene")

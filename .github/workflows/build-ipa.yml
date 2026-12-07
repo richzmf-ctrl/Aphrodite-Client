@@ -66,13 +66,13 @@ jobs:
             echo "Unit tests: ${{ steps.tests.outcome }}"
             echo
             echo '```'
-            tail -5 build/test-results.txt 2>/dev/null || echo "no test output"
+            grep -E 'Executed|TEST (SUCCEEDED|FAILED)|exit status' build/test-results.txt | tail -6 2>/dev/null || echo "no test output"
             echo '```'
           } > build/notes.md
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" --target "$GITHUB_SHA" --title "APHRODITE CLIENT V0.1.6 — WAN X" --notes-file build/notes.md \
             build/APHRODITE_CLIENT_V0.1.6.ipa build/APHRODITE_CLIENT_V0.1.6.ipa.sha256 \
-            build/APHRODITE_CLIENT_V0.1.6_XcodeProject.zip build/test-results.txt build/toolchain.txt
+            build/APHRODITE_CLIENT_V0.1.6_XcodeProject.zip build/test-results.txt build/toolchain.txt build/build-log.txt
 
       - name: Publish failure log (for remote debugging)
         if: failure() || steps.ipa.outcome == 'failure'
