@@ -78,6 +78,15 @@ final class SwapTests: XCTestCase {
         XCTAssertEqual(res.mean.2, to.mean.2, accuracy: 1.5)
     }
 
+    func testBarycentricBinding() throws {
+        let a = CGPoint(x: 0, y: 0), b = CGPoint(x: 10, y: 0), c = CGPoint(x: 0, y: 10)
+        let w = try XCTUnwrap(PhotorealFaceSwap.barycentric(CGPoint(x: 2, y: 3), a, b, c))
+        XCTAssertEqual(w.x + w.y + w.z, 1, accuracy: 1e-5)
+        XCTAssertEqual(Double(w.y) * 10, 2, accuracy: 1e-4)
+        XCTAssertEqual(Double(w.z) * 10, 3, accuracy: 1e-4)
+        XCTAssertNil(PhotorealFaceSwap.barycentric(CGPoint(x: 8, y: 8), a, b, c))
+    }
+
     func testPortraitAspect() {
         XCTAssertEqual(AspectPreset.portrait45.ratio, 0.8)
     }

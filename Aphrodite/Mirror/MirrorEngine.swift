@@ -15,6 +15,12 @@ struct MirrorConfiguration {
     var paused: Bool
     var flipHandX: Bool
     var wind: Float
+    /// Photo face: warp the morph's real reference photo onto the tracked face (photographic).
+    /// Off: the 3D avatar mask.
+    var photoReal: Bool = true
+    var referencePhoto: UIImage? = nil
+    var photoRealHair: Bool = false
+    var keepRealEyes: Bool = true
 }
 
 struct MirrorStats: Equatable {
@@ -58,6 +64,8 @@ final class MirrorEngine: NSObject, ObservableObject, ARSCNViewDelegate, ARSessi
 
     // Render-thread state
     private let faceRig = FaceRig()
+    private let photoFace = PhotorealFaceSwap()
+    private let calibrationQueue = DispatchQueue(label: "aphrodite.photoface", qos: .userInitiated)
     private let hairNode = SCNNode()
     private let garmentNode = SCNNode()
     private let bodyNode = SCNNode()
@@ -100,7 +108,11 @@ final class MirrorEngine: NSObject, ObservableObject, ARSCNViewDelegate, ARSessi
         let al = SCNLight(); al.type = .ambient; al.intensity = 350
         ambientLight.light = al
         for n in [keyLight, ambientLight, hairNode, garmentNode, bodyNode] { sceneView.scene.rootNode.addChildNode(n) }
+        faceRig.node.addChildNode(photoFace.node)
     }
+
+    /// Re-runs Photo face calibration (look straight at the camera).
+    func recalibratePhotoFace() { photoFace.recalibrate() }
 
     static var faceTrackingSupported: Bool { ARFaceTrackingConfiguration.isSupported }
     static var bodyTrackingSupported: Bool { ARBodyTrackingConfiguration.isSupported }
@@ -194,7 +206,9 @@ final class MirrorEngine: NSObject, ObservableObject, ARSCNViewDelegate, ARSessi
                 lastFaceSeen = CACurrentMediaTime()
                 headTransform = face.transform
             }
-            if cfg.cloneMode.replacesAppearance { faceRig.update(anchor: face, face: cfg.profile.face) }
+            if cfg.cloneMode.replacesAppearance {
+                if cfg.photoReal { photoFace.update(anchor: face) } else { faceRig.update(anchor: face, face: cfg.profile.face) }
+            }
             let bs = face.blendShapes
             let blink = ((bs[.eyeBlinkLeft]?.doubleValue ?? 0) + (bs[.eyeBlinkRight]?.doubleValue ?? 0)) / 2
             let jaw = bs[.jawOpen]?.doubleValue ?? 0
@@ -232,9 +246,16 @@ final class MirrorEngine: NSObject, ObservableObject, ARSCNViewDelegate, ARSessi
             appliedProfileKey = key + (lastFaceGeometry == nil ? "-nogeo" : "")
         }
 
-        faceRig.meshNode.isHidden = !morph
-        faceRig.occluder.isHidden = !morph
-        hairNode.isHidden = !morph || cameraSide == .rear
+        if cfg.photoReal {
+            photoFace.setReference(cfg.referencePhoto, key: "\(cfg.profile.id)-\(cfg.profile.modifiedAt.timeIntervalSince1970)",
+                                   keepRealEyes: cfg.keepRealEyes, queue: calibrationQueue)
+        }
+        let photoReady = cfg.photoReal && photoFace.isReady
+        let showHair = morph && (!cfg.photoReal || cfg.photoRealHair)
+        faceRig.meshNode.isHidden = !morph || cfg.photoReal
+        faceRig.occluder.isHidden = !showHair
+        photoFace.node.isHidden = !(morph && photoReady)
+        hairNode.isHidden = !showHair || cameraSide == .rear
         let placeholder = cfg.cloneMode.replacesAppearance && (!tracked || cfg.paused)
         if placeholder != outputHiddenRenderCopy {
             outputHiddenRenderCopy = placeholder
@@ -278,6 +299,7 @@ final class MirrorEngine: NSObject, ObservableObject, ARSCNViewDelegate, ARSessi
                 keyLight.simdLook(at: dir.primaryLightDirection)
                 keyLight.light?.intensity = dir.primaryLightIntensity
             }
+            photoFace.setLight(ambientIntensity: est.ambientIntensity, opacity: CGFloat(cfg.profile.face.faceOpacity))
             let intensity = Double(est.ambientIntensity)
             if abs(intensity - stats.lightIntensity) > 50 { DispatchQueue.main.async { self.stats.lightIntensity = intensity } }
         }
@@ -285,7 +307,11 @@ final class MirrorEngine: NSObject, ObservableObject, ARSCNViewDelegate, ARSessi
         let msg: String
         let conf: Double
         if cameraSide == .front {
-            msg = tracked ? "Face tracked" : "Face not visible — output paused"
+            if tracked && morph && cfg.photoReal && !photoReady {
+                msg = "Photo face: " + photoFace.status
+            } else {
+                msg = tracked ? "Face tracked" : "Face not visible — output paused"
+            }
             conf = tracked ? 1 : 0
         } else {
             msg = stats.bodyDetected ? "Body tracked (experimental)" : "Point the rear camera at a full body"
@@ -397,6 +423,9 @@ final class MirrorEngine: NSObject, ObservableObject, ARSCNViewDelegate, ARSessi
     // MARK: ARSessionDelegate — Vision hands & upper body (TOUCH-X)
 
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        if let c = currentConfig(), c.photoReal, c.cloneMode.replacesAppearance, cameraSide == .front {
+            photoFace.calibrateIfNeeded(frame: frame, queue: calibrationQueue)
+        }
         guard let cfg = currentConfig(), cfg.budget.handTrackingHz > 0, cameraSide == .front else { return }
         let now = frame.timestamp
         guard !visionBusy, now - lastVision >= 1.0 / cfg.budget.handTrackingHz else { return }

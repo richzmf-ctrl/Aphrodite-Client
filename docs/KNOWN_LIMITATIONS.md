@@ -19,6 +19,9 @@
 10. **System-wide virtual camera/mic** for FaceTime, Tinder, Instagram, TikTok is impossible on iOS;
     publishing is via Share Sheet / Photos / ReplayKit broadcast services.
 11. Unsigned IPA must be re-signed (Signulous etc.); free-account signatures expire after 7 days.
+13. **Mirror Photo face** is a landmark warp of one reference photo, not a neural face-swap model: the
+    morph's skin follows your expressions but large head turns (beyond ~35°) stretch the photo, lighting is
+    baked into the reference, and your own hair stays visible unless 3D hair is enabled.
 12. **Aphrodite Swap** is a classic landmark warp, not Wan2.2 or another generative model: best with front-facing
     faces, similar head angle and lighting to the morph reference and a closed mouth; teeth, glasses, heavy
     occlusion and profile views blend poorly. Photos only (no video/live swap). Hair recolour and skin

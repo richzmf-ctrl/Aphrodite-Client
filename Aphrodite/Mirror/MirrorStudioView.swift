@@ -95,6 +95,9 @@ struct MirrorStudioView: View {
         }
         .onChange(of: flipHands) { _ in pushConfig() }
         .onChange(of: wind) { _ in pushConfig() }
+        .onChange(of: settings.mirrorPhotoReal) { _ in pushConfig() }
+        .onChange(of: settings.mirrorPhotoRealHair) { _ in pushConfig() }
+        .onChange(of: settings.mirrorKeepRealEyes) { _ in pushConfig() }
         .sheet(isPresented: $showSettings) {
             MirrorSettingsSheet(showHandDots: $showHandDots, flipHands: $flipHands, wind: $wind)
                 .presentationDetents([.medium, .large])
@@ -164,6 +167,22 @@ struct MirrorStudioView: View {
             }
             .pickerStyle(.segmented)
             .disabled(recorder.isRecording)
+            HStack {
+                Picker("Render", selection: $settings.mirrorPhotoReal) {
+                    Text("Photo face").tag(true)
+                    Text("3D avatar").tag(false)
+                }
+                .pickerStyle(.segmented)
+                if settings.mirrorPhotoReal {
+                    Button { engine.recalibratePhotoFace() } label: { Image(systemName: "scope").frame(width: 32, height: 32) }
+                        .background(.ultraThinMaterial, in: Circle())
+                        .accessibilityLabel("Recalibrate photo face")
+                }
+            }
+            .disabled(recorder.isRecording)
+            if settings.mirrorPhotoReal && library.cloneMode.replacesAppearance && library.appearance.authorization.confirmedAt == nil {
+                Text("Photo face needs this morph's authorization confirmed in the Morph Library.").font(.caption2).foregroundStyle(Theme.warning)
+            }
 
             HStack {
                 Menu {
@@ -262,7 +281,12 @@ struct MirrorStudioView: View {
         let garmentTex = equipped?.textureFile.flatMap { UIImage(contentsOfFile: library.assetURL($0, in: p).path) }
         engine.apply(MirrorConfiguration(profile: p, faceTexture: library.faceTexture(for: p), cloneMode: library.cloneMode,
                                          budget: budget, garment: equipped, garmentTexture: garmentTex,
-                                         paused: pausedOutput || effective.pause, flipHandX: flipHands, wind: Float(wind)))
+                                         paused: pausedOutput || effective.pause, flipHandX: flipHands, wind: Float(wind),
+                                         photoReal: settings.mirrorPhotoReal,
+                                         // A real reference photo is only used once its authorization is confirmed.
+                                         referencePhoto: p.authorization.confirmedAt == nil ? nil
+                                            : p.referenceImages.first.flatMap { library.referenceImage($0, of: p) },
+                                         photoRealHair: settings.mirrorPhotoRealHair, keepRealEyes: settings.mirrorKeepRealEyes))
     }
 
     private func applyVoice() {
@@ -375,6 +399,13 @@ struct MirrorSettingsSheet: View {
                         ForEach(PerformanceMode.allCases) { Text($0.title).tag($0) }
                     }
                     Toggle("Adaptive quality (thermal / memory)", isOn: $settings.adaptiveQuality)
+                }
+                Section {
+                    Toggle("Photo face (photographic)", isOn: $settings.mirrorPhotoReal)
+                    Toggle("Keep my real eyes (natural blinks and gaze)", isOn: $settings.mirrorKeepRealEyes)
+                    Toggle("Add 3D simulated hair over photo face", isOn: $settings.mirrorPhotoRealHair)
+                } header: { Text("Photo face") } footer: {
+                    Text("Warps the morph's reference photo onto your tracked face. Look straight at the camera for a moment to calibrate; tap the target button to recalibrate. Best with a sharp, front-facing, evenly lit reference photo.")
                 }
                 Section("Hair-X") {
                     hairControls

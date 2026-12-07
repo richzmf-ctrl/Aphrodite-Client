@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.6 (build 19) — Mirror "Photo face"
+* New default Mirror render style **Photo face**: the morph's real reference photo is warped onto your
+  ARKit-tracked face every frame (landmarks bound to the face mesh once at calibration, then driven at
+  camera frame rate), colour-matched to your skin, edge-feathered and unlit, so it keeps a photographic look
+  instead of a CG mask. Your real mouth interior shows through; "Keep my real eyes" (default on) keeps real
+  blinks and gaze. 3D strand hair is off by default in Photo face. "3D avatar" keeps the previous renderer.
+* Recalibrate button in the Mirror; Photo face requires the morph's authorization to be confirmed.
+
 ## 0.1.6 (build 18) — Realism pass
 * Swap **Photo looks**: Natural, Cinematic (person-segmented shallow depth of field, warm filmic tone curve,
   halation bloom, vignette) and Studio (soft contrast, gentle glow).

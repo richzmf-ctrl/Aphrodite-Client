@@ -21,6 +21,9 @@ to Instagram or TikTok, also turn on the platform's AI label. Don't use swapped 
 anywhere people will think it is your real face.
 
 ## Aphrodite's Mirror (Morph Studio / WAN X Live)
+* **Render: Photo face / 3D avatar** – Photo face (default) warps the morph's reference photo onto your face.
+  Look straight at the camera for a moment to calibrate (the status line shows progress); tap the target
+  button to recalibrate. Needs a confirmed morph authorization and a sharp, front-facing reference photo.
 * **Profile chips** – choose the appearance morph. **Clone mode** – Original / Halfway 1:1 / Full Clone.
 * **Voice menu** – choose the voice profile independently (Full Clone uses the morph's own voice).
 * **Vox-X** toggle – live voice conversion through the speaker/headphones (use headphones).

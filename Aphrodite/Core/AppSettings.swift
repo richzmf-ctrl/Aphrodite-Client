@@ -16,6 +16,9 @@ final class AppSettings: ObservableObject {
     @Published var showSMSPreviews: Bool { didSet { d.set(showSMSPreviews, forKey: "showSMSPreviews") } }
     @Published var showCodesOnLockScreen: Bool { didSet { d.set(showCodesOnLockScreen, forKey: "showCodesOnLockScreen") } }
     @Published var developerTestMode: Bool { didSet { d.set(developerTestMode, forKey: "developerTestMode") } }
+    @Published var mirrorPhotoReal: Bool { didSet { d.set(mirrorPhotoReal, forKey: "mirrorPhotoReal") } }
+    @Published var mirrorPhotoRealHair: Bool { didSet { d.set(mirrorPhotoRealHair, forKey: "mirrorPhotoRealHair") } }
+    @Published var mirrorKeepRealEyes: Bool { didSet { d.set(mirrorKeepRealEyes, forKey: "mirrorKeepRealEyes") } }
     @Published var hasOnboarded: Bool { didSet { d.set(hasOnboarded, forKey: "hasOnboarded") } }
 
     init() {
@@ -23,8 +26,12 @@ final class AppSettings: ObservableObject {
         defaults.register(defaults: [
             "adaptiveQuality": true, "autoDisclosure": true, "saveCapturesToPhotos": false,
             "searchEngine": "https://duckduckgo.com/?q=", "homePage": "aphrodite:home",
-            "performanceMode": PerformanceMode.balanced.rawValue
+            "performanceMode": PerformanceMode.balanced.rawValue,
+            "mirrorPhotoReal": true, "mirrorKeepRealEyes": true
         ])
+        mirrorPhotoReal = defaults.bool(forKey: "mirrorPhotoReal")
+        mirrorPhotoRealHair = defaults.bool(forKey: "mirrorPhotoRealHair")
+        mirrorKeepRealEyes = defaults.bool(forKey: "mirrorKeepRealEyes")
         strictOfflineMode = defaults.bool(forKey: "strictOfflineMode")
         faceIDLock = defaults.bool(forKey: "faceIDLock")
         performanceMode = PerformanceMode(rawValue: defaults.string(forKey: "performanceMode") ?? "") ?? .balanced
