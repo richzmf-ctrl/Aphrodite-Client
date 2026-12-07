@@ -80,10 +80,11 @@ final class HairSimulatorTests: XCTestCase {
         let sim = makeSim { $0.stiffness = 0.1 }
         for _ in 0..<120 { sim.step(dt: 1.0 / 60, head: matrix_identity_float4x4, colliders: []) }
         let before = sim.positions[0].last!
+        let rootBefore = sim.positions[0][0].x
         let moved = simd_float4x4.translation(SIMD3<Float>(0.2, 0, 0))
         sim.step(dt: 1.0 / 60, head: moved, colliders: [])
         let after = sim.positions[0].last!
-        let rootShift = sim.positions[0][0].x - 0
+        let rootShift = sim.positions[0][0].x - rootBefore
         XCTAssertGreaterThan(rootShift, 0.15)
         // Tip lags behind the root (momentum/inertia), it does not teleport with the head.
         XCTAssertLessThan(after.x - before.x, rootShift)

@@ -26,6 +26,7 @@ final class VoiceEngine: ObservableObject {
     private let fileLock = NSLock()
     private(set) var recordingStartHostTime: UInt64 = 0
     private var configured = false
+    private var connectedFormat: AVAudioFormat?
 
     init() {
         [pitch, eq, saturation, recordBus].forEach { engine.attach($0) }
@@ -59,7 +60,13 @@ final class VoiceEngine: ObservableObject {
             guard format.sampleRate > 0, format.channelCount > 0 else {
                 throw NSError(domain: "Vox-X", code: 1, userInfo: [NSLocalizedDescriptionKey: "No microphone input is available."])
             }
+            if configured, connectedFormat != format {
+                // Voice processing changes the input format: rebuild the graph.
+                [input, pitch, eq, saturation, recordBus].forEach { engine.disconnectNodeOutput($0) }
+                configured = false
+            }
             if !configured {
+                connectedFormat = format
                 engine.connect(input, to: pitch, format: format)
                 engine.connect(pitch, to: eq, format: format)
                 engine.connect(eq, to: saturation, format: format)
@@ -103,8 +110,9 @@ final class VoiceEngine: ObservableObject {
         let p = VoiceDSP.parameters(for: s)
         pitch.pitch = p.pitchCents
         pitch.rate = 1
-        for (i, band) in p.bands.enumerated() where i < eq.bands.count {
-            let b = eq.bands[i]
+        for (i, b) in eq.bands.enumerated() {
+            guard i < p.bands.count else { b.gain = 0; b.bypass = true; continue }
+            let band = p.bands[i]
             b.filterType = band.type
             b.frequency = band.frequency
             b.gain = band.gain

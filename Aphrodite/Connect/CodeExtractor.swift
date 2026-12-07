@@ -11,14 +11,14 @@ enum CodeExtractor {
         let hasKeyword = keywords.contains { lower.contains($0) }
         // Digits possibly split by a space or dash ("123 456", "123-456").
         if let m = firstMatch(#"(?<![\d])(\d{3})[ -](\d{3})(?![\d])"#, in: text, joinGroups: true), hasKeyword { return m }
-        let candidates = allMatches(#"(?<![\d.,:/])(\d{4,8})(?![\d.,:/])"#, in: text)
+        let candidates = allMatches(#"(?<![\d.,:/$])(\d{4,8})(?!\d|[.,:/]\d)"#, in: text)
         guard !candidates.isEmpty else { return nil }
         if hasKeyword {
             // Prefer the number closest after a keyword.
             for k in keywords {
                 if let r = lower.range(of: k) {
                     let after = String(text[r.upperBound...])
-                    if let m = firstMatch(#"(?<![\d.,:/])(\d{4,8})(?![\d.,:/])"#, in: after) { return m }
+                    if let m = firstMatch(#"(?<![\d.,:/$])(\d{4,8})(?!\d|[.,:/]\d)"#, in: after) { return m }
                 }
             }
             return candidates.first

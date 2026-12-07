@@ -34,7 +34,7 @@ struct RGBAColor: Codable, Hashable {
     }
 
     var hex: String {
-        String(format: "#%02X%02X%02X", Int(r * 255), Int(g * 255), Int(b * 255))
+        String(format: "#%02X%02X%02X", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()))
     }
 
     var color: Color { Color(red: r, green: g, blue: b, opacity: a) }
