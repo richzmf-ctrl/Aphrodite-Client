@@ -57,4 +57,29 @@ was available in the build environment.
 
 ## Acceptance tests
 
-TEST_RESULTS_PLACEHOLDER
+Build: Xcode 26.3 (17C529), iOS SDK 26.2, Release arm64. Commit `c0dfed6`. IPA SHA-256:
+`3a317d65476711e39153815d1a4bbca138e79ed469fb03441a330b1b42faade6`
+
+**Automated (XCTest on the iOS Simulator, run by CI): 31 tests, 0 failures.**
+
+| Suite | Tests | Result |
+|---|---|---|
+| MorphExchangeTests (round trip, integrity, Windows profile, collection, version, garbage) | 6 | Pass |
+| HairSimulatorTests (generation, lengths, gravity, inertia, pinning, skull, hand collision, grab, all styles) | 9 | Pass |
+| ClothSimulatorTests | 1 | Pass |
+| GestureTests | 4 | Pass |
+| CommunicationsTests (code extraction, Twilio parsing, malformed) | 4 | Pass |
+| MiscLogicTests (governor, address bar, voice presets, scam detector, face deform, colour, clone-mode voice rules) | 7 | Pass |
+
+| Acceptance test | Result |
+|---|---|
+| IPA compilation | **Pass** (CI) |
+| Application startup (test host launch in Simulator) | **Pass** (the app launches as the test host) |
+| Morph profile creation / persistence / clone-mode switching (logic) | **Pass** (unit) |
+| Hair simulation, hand-interaction physics (logic) | **Pass** (unit) |
+| Windows profile import | **Pass** (unit) |
+| Thermal / memory handling (governor logic) | **Pass** (unit) |
+| Browser navigation & tabs, camera/mic permissions, live preview, character tracking, voice customisation, audio sync, photo/video capture & export, local LLM inference, offline mode, model import, notifications, security isolation | **Not run.** These need a physical iPhone (TrueDepth camera, microphone, Apple Intelligence). |
+| Virtual number provider connection / actual SMS retrieval | **Not run.** Needs a real Twilio account. |
+
+No untested feature is reported as passing.
